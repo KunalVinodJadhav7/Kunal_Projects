@@ -1,0 +1,1 @@
+["angleX_gravityMean", "tGravityAcc_mean_X", "tGravityAcc_min_X", "tGravityAcc_max_Y", "tGravityAcc_energy_X", "angleY_gravityMean", "tGravityAcc_min_Y", "tGravityAcc_mean_Y", "tGravityAcc_max_X", "tGravityAcc_energy_Y", "tBodyAccJerk_mad_X", "fBodyAccJerk_bandsEnergy_1_16", "tGravityAcc_arCoeff_Z_2", "tGravityAcc_mean_Z", "tGravityAcc_min_Z"]

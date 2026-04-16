@@ -1,0 +1,61 @@
+{% extends 'base.html' %}
+{% block title %}Analytics — HAR System{% endblock %}
+
+{% block extra_head %}
+<style>
+.bar-bg {
+    background: linear-gradient(to top, var(--accent), #8a82ff);
+    border-radius: 6px 6px 0 0;
+    width: 100%;
+    min-height: 10px;
+}
+</style>
+{% endblock %}
+
+{% block page_title %}Analytics Breakdown{% endblock %}
+
+{% block content %}
+<div class="har-card text-center mb-4">
+    <div class="har-card-title"><i class="bi bi-graph-up"></i> System Overview</div>
+    <div class="row g-3 justify-content-center">
+        <div class="col-sm-4">
+            <h5 style="color:var(--accent); font-weight:700; font-size:0.9rem; text-transform:uppercase;">Avg Confidence</h5>
+            <div class="stat-number">
+                {% if avg_confidence.avg_conf %}
+                    {{ avg_confidence.avg_conf|floatformat:2 }}
+                {% else %}
+                    0.00
+                {% endif %}
+            </div>
+            <small style="color:var(--text-muted);">Overall Predictive Reliability</small>
+        </div>
+    </div>
+</div>
+
+<div class="har-card">
+    <div class="har-card-title"><i class="bi bi-bar-chart"></i> Activity Predictions Distribution</div>
+    <div style="height: 400px; display:flex; align-items:flex-end; gap:20px; padding:20px; border-bottom:2px solid rgba(255,255,255,.15); background:rgba(0,0,0,0.1); border-radius:12px;">
+        {% for item in chart_data %}
+            <div style="flex:1; display:flex; flex-direction:column; justify-content:flex-end; text-align:center;">
+                <!-- Value -->
+                <div style="color:var(--accent2); font-weight:800; font-size:1.4rem; margin-bottom:8px;">{{ item.count }}</div>
+                
+                <!-- Dynamic Bar (Normalized to Max Count) -->
+                {% widthratio item.count max_count 100 as bar_height %}
+                <div class="bar-bg" style="--h: calc({{ bar_height }}% + 15px); height: var(--h); min-height: 20px; box-shadow: 0 0 15px rgba(0,242,255,0.15);"></div>
+                
+                <!-- Label (Always White & Visible) -->
+                <div class="mt-3" style="font-size:0.82rem; font-weight:700; color:#ffffff; line-height:1.2; word-wrap:break-word;">
+                    {{ item.label }}
+                </div>
+            </div>
+        {% empty %}
+            <div class="w-100 text-center text-muted align-self-center py-5">
+                <i class="bi bi-inbox" style="font-size:3rem; opacity:0.3;"></i>
+                <p class="mt-2">No activity data recorded yet.</p>
+            </div>
+        {% endfor %}
+    </div>
+</div>
+
+{% endblock %}

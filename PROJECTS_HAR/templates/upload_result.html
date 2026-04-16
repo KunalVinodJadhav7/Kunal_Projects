@@ -1,0 +1,385 @@
+{% extends 'base.html' %}
+{% block title %}Prediction Result — HAR System{% endblock %}
+
+{% block extra_head %}
+<style>
+.bar-conf {
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    border-radius: 10px;
+    height: 100%;
+}
+</style>
+{% endblock %}
+
+{% block page_title %}Prediction Result{% endblock %}
+
+{% block content %}
+
+<!-- ── Result Hero ──────── -->
+<div class="har-card text-center mb-4" style="border:1px solid rgba(0,207,207,.3); background:linear-gradient(135deg,rgba(0,207,207,.06),rgba(108,99,255,.08));">
+  <i class="bi bi-person-walking" style="font-size:3rem; color:var(--accent2);"></i>
+
+  {% if result.is_multi_activity %}
+    <!-- Multi-activity timeline view -->
+    <h2 class="mt-2 mb-1" style="font-weight:800; font-size:1.4rem; color:var(--accent2);">
+      Multi-Activity Recording Detected
+    </h2>
+    <p style="color:var(--text-muted); margin-bottom:1.2rem;">
+      {{ result.activity_segments|length }} distinct activities identified across {{ result.total_windows }} windows
+    </p>
+
+    <!-- Segment timeline flow -->
+    <div style="display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:0.4rem; margin-bottom:1rem;">
+      {% for seg in result.activity_segments %}
+        <div style="text-align:center;">
+          <div style="background:rgba(108,99,255,.18); border:1px solid rgba(108,99,255,.35); border-radius:10px; padding:0.5rem 1rem; min-width:130px;">
+            <div style="font-weight:700; font-size:0.85rem; color:var(--accent);">{{ seg.activity }}</div>
+            <div style="font-size:0.72rem; color:var(--text-muted); margin-top:2px;">
+              Win {{ seg.start_win }}–{{ seg.end_win }} &nbsp;·&nbsp; {{ seg.win_count }} windows
+            </div>
+          </div>
+        </div>
+        {% if not forloop.last %}
+          <span style="color:var(--accent2); font-size:1.4rem; line-height:1;">→</span>
+        {% endif %}
+      {% endfor %}
+    </div>
+
+  {% else %}
+    <!-- Single activity view -->
+    <h2 class="mt-2 mb-1" style="font-weight:900; font-size:2.8rem; letter-spacing:-1px; background:linear-gradient(135deg,var(--accent),#ffffff); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; text-shadow: 0 0 20px rgba(0,242,255,0.25);">
+      {{ result.final_activity }}
+    </h2>
+    <p style="color:#ffffff; font-weight:500; opacity:0.9;">Predicted Activity across {{ result.total_windows }} windows</p>
+  {% endif %}
+
+  <div class="row g-3 mt-2 justify-content-center">
+    <div class="col-auto">
+      <div class="har-card" style="min-width:150px; padding:1rem 1.5rem;">
+        <div style="font-size:.7rem; color:var(--text-muted); text-transform:uppercase; letter-spacing:.8px;">Windows</div>
+        <div class="stat-number" style="font-size:1.6rem;">{{ result.total_windows }}</div>
+      </div>
+    </div>
+    <div class="col-auto">
+      <div class="har-card" style="min-width:150px; padding:1rem 1.5rem;">
+        <div style="font-size:.7rem; color:var(--text-muted); text-transform:uppercase; letter-spacing:.8px;">Total Time</div>
+        <div class="stat-number" style="font-size:1.6rem;">{{ total_time_ms }}ms</div>
+      </div>
+    </div>
+    {% if result.is_multi_activity %}
+    <div class="col-auto">
+      <div class="har-card" style="min-width:150px; padding:1rem 1.5rem;">
+        <div style="font-size:.7rem; color:var(--text-muted); text-transform:uppercase; letter-spacing:.8px;">Activities Found</div>
+        <div class="stat-number" style="font-size:1.6rem; color:var(--accent2);">{{ result.activity_segments|length }}</div>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  {% if log_id %}
+  <div class="mt-4 pt-3" style="border-top:1px dashed rgba(255,255,255,0.1);">
+     <p style="font-size:0.9rem; color:var(--text-muted); margin-bottom:0.5rem;">Did we get the prediction right?</p>
+     <form method="POST" action="{% url 'submit_user_feedback' %}" style="display:flex; gap:0.5rem; justify-content:center; align-items:center;">
+        <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
+        <input type="hidden" name="log_id" value="{{ log_id }}">
+        <button type="submit" name="is_correct" value="true" class="btn btn-sm btn-accent">
+            <i class="bi bi-hand-thumbs-up"></i> Yes, Correct
+        </button>
+        <span style="color:var(--text-muted); margin:0 5px;">|</span>
+        <select name="corrected_activity" class="har-input" style="padding:4px 8px; font-size:0.9rem; width:160px; background:rgba(0,0,0,0.2); border-color:rgba(255,255,255,0.1);" onchange="this.form.submit()">
+            <option value="">No, it was...</option>
+            <option value="WALKING">WALKING</option>
+            <option value="WALKING_UPSTAIRS">WALKING_UPSTAIRS</option>
+            <option value="WALKING_DOWNSTAIRS">WALKING_DOWNSTAIRS</option>
+            <option value="SITTING">SITTING</option>
+            <option value="STANDING">STANDING</option>
+            <option value="LAYING">LAYING</option>
+        </select>
+     </form>
+  </div>
+  {% endif %}
+</div>
+
+<!-- ── Model Ensemble Comparison ───────── -->
+{% if ensemble %}
+<div class="har-card mb-4">
+  <div class="har-card-title text-info" style="margin-bottom:1rem;">
+    <i class="bi bi-robot"></i> Multi-Model Ensemble Comparison
+  </div>
+  <p style="font-size:0.85rem; color:var(--text-muted); margin-bottom:1rem;">
+    Your data was simultaneously evaluated by all active ML models. Here is what they predicted:
+  </p>
+  <div class="table-responsive">
+    <table class="har-table" style="font-size:0.9rem;">
+      <thead>
+        <tr>
+          <th>Model Architecture</th>
+          <th>Majority Prediction</th>
+          <th>Latency (ms)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for model_name, data in ensemble.items %}
+        <tr>
+          <td style="font-weight:600;">{{ model_name }}</td>
+          <td>
+            <span style="background:rgba(0,207,207,.15); color:var(--accent2); border-radius:6px; padding:2px 10px; font-weight:600;">
+              {{ data.prediction }}
+            </span>
+          </td>
+          <td style="color:var(--text-muted);">{{ data.latency_ms }} ms</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<!-- ── Files Summary ────── -->
+<div class="row g-3 mb-4">
+  <div class="col-md-6">
+    <div class="har-card">
+      <div class="har-card-title"><i class="bi bi-phone-vibrate"></i> Accelerometer CSV</div>
+      <span style="color:var(--accent2);">{{ accel_name }}</span>
+      <small style="color:var(--text-muted); display:block; margin-top:.3rem;">{{ row_count }} rows processed</small>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="har-card">
+      <div class="har-card-title"><i class="bi bi-arrow-repeat"></i> Gyroscope CSV</div>
+      <span style="color:var(--accent2);">{{ gyro_name }}</span>
+      <small style="color:var(--text-muted); display:block; margin-top:.3rem;">{{ row_count }} rows processed</small>
+    </div>
+  </div>
+</div>
+
+<!-- ── System Processing Metrics (Admin & Researcher Only) ─ -->
+{% if user.profile.role in 'admin,researcher' %}
+<div class="har-card mb-4" style="border:1px solid rgba(255,165,0,0.3); background:rgba(255,165,0,0.02);">
+  <div class="har-card-title text-warning" style="margin-bottom:1rem;">
+    <i class="bi bi-cpu"></i> System Processing Metrics (Advanced)
+  </div>
+  
+  <div class="row text-center mb-3">
+    <div class="col-4">
+      <h4 style="color:var(--text-muted); font-size:0.8rem; text-transform:uppercase;">Processed</h4>
+      <div style="font-size:1.5rem; color:#4bc0c0;">{{ result.total_windows|add:"-"|add:result.skipped_windows }}</div>
+    </div>
+    <div class="col-4">
+      <h4 style="color:var(--text-muted); font-size:0.8rem; text-transform:uppercase;">Skipped (Redundant)</h4>
+      <div style="font-size:1.5rem; color:#c9cbcf;">{{ result.skipped_windows }}</div>
+    </div>
+    <div class="col-4">
+      <h4 style="color:var(--text-muted); font-size:0.8rem; text-transform:uppercase;">Sudden Events</h4>
+      <div style="font-size:1.5rem; color:#ff6384;">{{ result.sudden_events }}</div>
+    </div>
+  </div>
+
+  <!-- Chart.js Timeline -->
+  <div style="height:120px; width:100%;">
+    <canvas id="timelineChart"></canvas>
+  </div>
+</div>
+
+{{ chart_labels|json_script:"chartLabels" }}
+{{ chart_bg|json_script:"chartBg" }}
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    const ctx = document.getElementById('timelineChart').getContext('2d');
+    
+    const labels = JSON.parse(document.getElementById('chartLabels').textContent);
+    const bgColors = JSON.parse(document.getElementById('chartBg').textContent);
+    const data = new Array(labels.length).fill(1);
+    
+    new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: 'Window Pipeline Timeline',
+                data: data,
+                backgroundColor: bgColors,
+                borderSkipped: false,
+                borderRadius: 4,
+                barPercentage: 1.0,
+                categoryPercentage: 1.0
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            const color = context.dataset.backgroundColor[context.dataIndex];
+                            if(color.includes('255,')) return "Sudden Event (High variance)";
+                            if(color.includes('201,')) return "Skipped (Redundant)";
+                            return "Processed (Normal)";
+                        }
+                    }
+                }
+            },
+            scales: {
+                y: { display: false, max: 1 },
+                x: { 
+                    display: false,
+                    grid: { display: false }
+                }
+            }
+        }
+    });
+});
+</script>
+{% endif %}
+
+<!-- ── Per-Window Breakdown ──────────────── -->
+<div class="har-card">
+  <div class="d-flex justify-content-between align-items-center" style="margin-bottom:1rem;">
+    <div class="har-card-title" style="margin:0;"><i class="bi bi-grid-3x3-gap"></i> Per-Window Predictions</div>
+    {% if ensemble %}
+    <button id="toggleEnsembleBtn"
+      onclick="toggleEnsemble()"
+      style="background:rgba(0,207,207,.15); color:var(--accent2); border:1px solid rgba(0,207,207,.3); border-radius:8px; font-size:0.8rem; padding:4px 14px; cursor:pointer;">
+      <i class="bi bi-robot"></i> Show All Models
+    </button>
+    {% endif %}
+  </div>
+
+  {% if result.per_window|length > 30 %}
+    <div style="background:rgba(108,99,255,.1); border:1px solid rgba(108,99,255,.2); color:var(--text-muted); border-radius:8px; padding:8px 12px; margin-bottom:1rem; font-size:0.85rem;">
+      <i class="bi bi-info-circle"></i>
+      Showing first 30 windows of {{ result.per_window|length }} total.
+    </div>
+  {% endif %}
+
+  <div style="overflow-x:auto;">
+    <table class="har-table" id="perWindowTable">
+      <thead>
+        <tr>
+          <th>Window</th>
+          <th>Status</th>
+          <th>Primary Prediction</th>
+          <th class="ensemble-col" style="display:none;">All Model Votes</th>
+          {% if user.is_authenticated and user.profile.role in 'researcher,admin' %}<th>Validate</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for win in result.per_window|slice:":30" %}
+        <tr {% if win.is_sudden_event %}style="background:rgba(255,99,132,0.1);"{% elif win.status == 'skipped' %}style="opacity:0.85;"{% endif %}>
+          <td>#{{ win.window }}</td>
+          <td>
+            {% if win.is_sudden_event %}
+              <span style="color:#ff6384; font-size:0.75rem; font-weight:600;"><i class="bi bi-lightning-fill"></i> Sudden</span>
+            {% elif win.status == 'skipped' %}
+              <span style="color:var(--text-muted); font-size:0.75rem;">Skipped</span>
+            {% else %}
+              <span style="color:#4bc0c0; font-size:0.75rem;"><i class="bi bi-check2-circle"></i> Processed</span>
+            {% endif %}
+          </td>
+          <td>
+            <span style="background:rgba(0,242,255,.2); color:var(--accent); border:1px solid var(--accent); border-radius:6px; padding:3px 12px; font-size:.85rem; font-weight:700; box-shadow: 0 0 10px rgba(0,242,255,0.2);">
+              {{ win.activity }}
+            </span>
+          </td>
+          <!-- Ensemble votes — hidden until toggle -->
+          <td class="ensemble-col" style="display:none;">
+            {% if win.model_votes %}
+              <div style="display:flex; flex-wrap:wrap; gap:4px;">
+                {% for m_name, m_pred in win.model_votes.items %}
+                  <span class="ev-badge"
+                    data-match="{% if m_pred == win.activity %}1{% else %}0{% endif %}"
+                    title="{{ m_name }}: {{ m_pred }}"
+                    style="font-size:0.72rem; padding:2px 8px; border-radius:5px; white-space:nowrap;">
+                    {{ m_name }}: {{ m_pred }}
+                  </span>
+                {% endfor %}
+              </div>
+            {% else %}
+              <span style="color:var(--text-muted); font-size:0.75rem;">—</span>
+            {% endif %}
+          </td>
+          {% if user.is_authenticated and user.profile.role in 'researcher,admin' %}
+          <td>
+            <div style="display:flex; gap:0.5rem; align-items:center;">
+                <form method="POST" action="/adbms/feedback/" style="display:flex; gap:0.5rem; align-items:center;">
+                  <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
+                  <input type="hidden" name="log_id" value="{{ win.id }}">
+                  <button type="submit" name="is_correct" value="true" class="btn btn-sm btn-accent" style="padding:2px 8px; font-size:0.8rem;">Verify</button>
+                  <select name="corrected_activity" class="har-input" style="padding:2px; font-size:0.8rem; width:120px;" onchange="this.form.submit()">
+                    <option value="">Correction...</option>
+                    <option value="WALKING">WALKING</option>
+                    <option value="WALKING_UPSTAIRS">WALKING_UPSTAIRS</option>
+                    <option value="WALKING_DOWNSTAIRS">WALKING_DOWNSTAIRS</option>
+                    <option value="SITTING">SITTING</option>
+                    <option value="STANDING">STANDING</option>
+                    <option value="LAYING">LAYING</option>
+                  </select>
+                </form>
+                <a href="/adbms/compare/{{ win.id }}/" class="btn btn-sm btn-outline-accent" target="_blank" style="padding:2px 8px; font-size:0.8rem;">Compare</a>
+            </div>
+          </td>
+          {% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+// Apply colours to ensemble vote badges based on data-match attribute
+
+document.addEventListener('DOMContentLoaded', function() {
+    document.querySelectorAll('.ev-badge').forEach(function(badge) {
+        if (badge.dataset.match === '1') {
+            badge.style.background = 'rgba(57,255,20,0.2)';
+            badge.style.color      = '#39FF14';
+            badge.style.border     = '1px solid rgba(57,255,20,0.5)';
+            badge.style.fontWeight = '700';
+        } else {
+            badge.style.background = 'rgba(255,49,49,0.15)';
+            badge.style.color      = '#ff3131';
+            badge.style.border     = '1px solid rgba(255,49,49,0.4)';
+            badge.style.fontWeight = '500';
+        }
+    });
+});
+
+var ensembleVisible = false;
+function toggleEnsemble() {
+    ensembleVisible = !ensembleVisible;
+    document.querySelectorAll('.ensemble-col').forEach(function(el) {
+        el.style.display = ensembleVisible ? '' : 'none';
+    });
+    var btn = document.getElementById('toggleEnsembleBtn');
+    if (ensembleVisible) {
+        btn.innerHTML = '<i class="bi bi-eye-slash"></i> Hide Models';
+        btn.style.background = 'rgba(108,99,255,0.2)';
+        btn.style.color = 'var(--accent)';
+        btn.style.borderColor = 'rgba(108,99,255,0.4)';
+    } else {
+        btn.innerHTML = '<i class="bi bi-robot"></i> Show All Models';
+        btn.style.background = 'rgba(0,207,207,0.15)';
+        btn.style.color = 'var(--accent2)';
+        btn.style.borderColor = 'rgba(0,207,207,0.3)';
+    }
+}
+</script>
+
+<!-- ── Actions ─────────── -->
+<div class="d-flex gap-3 mt-2">
+  <a href="{% url 'upload' %}" class="btn-accent btn">
+    <i class="bi bi-arrow-repeat"></i> &nbsp;New Prediction
+  </a>
+  <a href="{% url 'dashboard' %}" class="btn-outline-accent btn">
+    <i class="bi bi-speedometer2"></i> &nbsp;Dashboard
+  </a>
+</div>
+
+
+{% endblock %}

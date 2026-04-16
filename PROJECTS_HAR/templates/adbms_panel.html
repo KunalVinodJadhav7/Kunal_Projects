@@ -1,0 +1,506 @@
+{% extends 'base.html' %}
+{% block title %}ADBMS Panel — HAR System{% endblock %}
+{% block page_title %}Advanced DBMS Insights{% endblock %}
+
+{% block content %}
+
+<!-- ── Nav Tabs ─────── -->
+<ul class="nav nav-pills mb-4" id="adbmsTabs" role="tablist" style="border-bottom: 1px solid rgba(255,255,255,.06); padding-bottom: 1rem;">
+  <li class="nav-item" role="presentation">
+    <button class="nav-link active" data-bs-toggle="pill" data-bs-target="#indexing" type="button" role="tab">
+      <i class="bi bi-sort-alpha-down"></i> Indexing Demo
+    </button>
+  </li>
+  <li class="nav-item" role="presentation">
+    <button class="nav-link" data-bs-toggle="pill" data-bs-target="#plans" type="button" role="tab">
+      <i class="bi bi-diagram-2"></i> Query Plans
+    </button>
+  </li>
+  <li class="nav-item" role="presentation">
+    <button class="nav-link" data-bs-toggle="pill" data-bs-target="#aggregations" type="button" role="tab">
+      <i class="bi bi-pip"></i> Aggregations
+    </button>
+  </li>
+  <li class="nav-item" role="presentation">
+    <button class="nav-link" data-bs-toggle="pill" data-bs-target="#stats" type="button" role="tab">
+      <i class="bi bi-server"></i> DB Statistics
+    </button>
+  </li>
+  <li class="nav-item" role="presentation">
+    <button class="nav-link" data-bs-toggle="pill" data-bs-target="#timing" type="button" role="tab">
+      <i class="bi bi-stopwatch"></i> ORM Timing
+    </button>
+  </li>
+  <li class="nav-item" role="presentation">
+    <button class="nav-link" data-bs-toggle="pill" data-bs-target="#model-analysis" type="button" role="tab" style="color:var(--accent2); border-color:rgba(0,255,150,0.2);">
+      <i class="bi bi-cpu"></i> Model Analysis
+    </button>
+  </li>
+  <li class="nav-item" role="presentation">
+    <button class="nav-link" data-bs-toggle="pill" data-bs-target="#model-mapping" type="button" role="tab" style="color:var(--accent); border-color:rgba(0,242,255,0.2);">
+      <i class="bi bi-map"></i> Model Mapping
+    </button>
+  </li>
+</ul>
+
+<div class="tab-content" id="adbmsTabsContent">
+
+  <!-- ===== 1. Indexing Demo (Hardcoded Case Study) ===== -->
+  <div class="tab-pane fade show active" id="indexing" role="tabpanel">
+    <div class="har-card">
+      <div class="har-card-title">B-Tree Index Performance Case Study</div>
+      <p style="color:var(--text-muted); font-size:.9rem;">
+        This compares the execution plan of filtering on an <strong>indexed column</strong> vs a <strong>non-indexed column</strong> on a 55M+ row dataset (<code>session_feature_staging</code>).
+      </p>
+
+      <div class="row g-4 mt-2">
+        <!-- Indexed Benchmarks -->
+        <div class="col-md-6">
+          <div class="p-3 rounded h-100" style="background:rgba(0,207,207,.05); border:1px solid rgba(0,207,207,.2);">
+            <div style="color:var(--accent2); font-weight:600; margin-bottom:.5rem;">
+              <i class="bi bi-lightning-charge"></i> Indexed Query (Range Scan)
+            </div>
+            <div class="code-block" style="font-size:.75rem;">
+              EXPLAIN (ANALYZE, BUFFERS)
+              SELECT * FROM session_feature_staging
+              WHERE session_id BETWEEN 100 AND 2000
+              ORDER BY session_id;
+            </div>
+
+            <div class="mt-3 d-flex flex-wrap gap-2">
+              <span class="badge bg-secondary">Rows: 1901</span>
+              <span class="badge" style="background:var(--accent2); color:#000;">Time: 0.930 ms</span>
+              <span class="badge bg-dark border border-info">Planning: 0.251 ms</span>
+            </div>
+
+            <div class="mt-3">
+              <div style="color:var(--accent); font-weight:700; font-size:.85rem; margin-bottom:.5rem;">
+                <i class="bi bi-diagram-3"></i> Index Scan Plan:
+              </div>
+              <div class="plan-vertical-flow">
+                <div class="plan-node-box">
+                  <span class="node-num">1</span>
+                  Index Scan using idx_sfs_session on session_feature_staging
+                  <div class="plan-sub-detail">
+                    <i class="bi bi-info-circle"></i> Index Cond: (session_id >= 100 AND session_id <= 2000)
+                  </div>
+                  <div class="plan-sub-detail" style="color:var(--accent2);">
+                    <i class="bi bi-storage"></i> Buffers: shared hit=5 read=15 | Index Searches: 1
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Non-Indexed Benchmarks -->
+        <div class="col-md-6">
+          <div class="p-3 rounded h-100" style="background:rgba(255,87,87,.05); border:1px solid rgba(255,87,87,.2);">
+            <div style="color:#ff7070; font-weight:600; margin-bottom:.5rem;">
+              <i class="bi bi-turtle"></i> Non-Indexed (Full Seq Scan)
+            </div>
+            <div class="code-block" style="font-size:.75rem;">
+              EXPLAIN (ANALYZE, BUFFERS)
+              SELECT * FROM session_feature_staging
+              WHERE activity_id = 2;
+            </div>
+
+            <div class="mt-3 d-flex flex-wrap gap-2">
+              <span class="badge bg-secondary">Rows: 1815</span>
+              <span class="badge bg-danger">Time: 15.386 ms</span>
+              <span class="badge bg-dark border border-danger">Planning: 0.167 ms</span>
+            </div>
+
+            <div class="mt-3">
+              <div style="color:#ff7070; font-weight:700; font-size:.85rem; margin-bottom:.5rem;">
+                <i class="bi bi-diagram-3"></i> Sequential Scan Plan:
+              </div>
+              <div class="plan-vertical-flow">
+                <div class="plan-node-box-slow">
+                  <span class="node-num-slow">1</span>
+                  Limit (cost=0.00..221.23)
+                </div>
+                <div class="plan-arrow-slow"><i class="bi bi-arrow-down"></i></div>
+                <div class="plan-node-box-slow">
+                  <span class="node-num-slow">2</span>
+                  Seq Scan on session_feature_staging
+                  <div class="plan-sub-detail">
+                    <i class="bi bi-funnel"></i> Filter: (activity_id = 2) | Rows Removed: 10457
+                  </div>
+                  <div class="plan-sub-detail" style="color:#ff7070;">
+                    <i class="bi bi-storage"></i> Buffers: shared read=159
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-4 p-2 px-3 rounded" style="background:rgba(255,255,255,0.03); border:1px dashed rgba(255,255,255,0.1);">
+         <small class="text-muted">
+           <i class="bi bi-info-circle"></i> This comparison demonstrates that the <strong>Index Scan</strong> (B-Tree traversal) is ~16x faster than a <strong>Sequential Scan</strong> for this lookup pattern.
+         </small>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 2. Query Plans ===== -->
+  <div class="tab-pane fade" id="plans" role="tabpanel">
+    <div class="har-card">
+      <div class="har-card-title">EXPLAIN QUERY PLAN</div>
+      <p style="color:var(--text-muted); font-size:.9rem;">
+        The Query Optimizer converts SQL into an execution plan. Below are plans for common queries in the system.
+      </p>
+
+      <div class="mt-3">
+        {% for q in plan_queries %}
+          <div class="mb-4">
+            <h6 style="color:var(--accent); font-weight:700; font-size:.9rem; margin-bottom:.5rem;">
+              <i class="bi bi-search"></i> {{ q.label }}
+            </h6>
+            <div class="code-block" style="font-size:.7rem; color:var(--text-muted); margin-bottom:1rem;">{{ q.sql }}</div>
+            
+            <div class="plan-vertical-flow">
+              {% for p in q.plan %}
+                <div class="plan-node-box" style="margin-bottom:0px;">
+                  <span class="node-num" style="background:rgba(255,255,255,0.1); color:#fff; font-size:.6rem;">{{ p.id }}</span>
+                  <div class="d-flex justify-content-between align-items-center">
+                    <span>{{ p.detail }}</span>
+                    {% if p.parent != 0 %}
+                      <small style="background:rgba(0,0,0,0.3); padding:2px 6px; border-radius:4px; font-size:.65rem; color:var(--text-muted);">parent: {{ p.parent }}</small>
+                    {% endif %}
+                  </div>
+                </div>
+                {% if not forloop.last %}
+                  <div class="plan-arrow"><i class="bi bi-arrow-down"></i></div>
+                {% endif %}
+              {% empty %}
+                <div class="text-center text-muted py-2" style="font-size:.8rem;">No plan nodes available</div>
+              {% endfor %}
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 3. Aggregations ===== -->
+  <div class="tab-pane fade" id="aggregations" role="tabpanel">
+    <div class="har-card">
+      <div class="har-card-title">SQL Aggregations (GROUP BY)</div>
+      <p style="color:var(--text-muted); font-size:.9rem;">Running <code>AVG()</code> and <code>COUNT()</code> aggregations directly on the database engine.</p>
+
+      <div class="row g-4 mt-1">
+        <div class="col-md-6">
+          <h6 style="font-size:.9rem; color:var(--text-main);"><i class="bi bi-bar-chart"></i> Activity Distribution</h6>
+          <div class="code-block" style="font-size:.75rem; margin-bottom:1rem;">{{ agg.distribution.sql }}</div>
+          <span class="badge mb-2" style="background:rgba(108,99,255,.2); color:var(--accent);">Execution Time: {{ agg.distribution.time_ms }} ms</span>
+          <table class="har-table">
+            <thead>
+              <tr>
+                {% for c in agg.distribution.cols %}<th>{{ c }}</th>{% endfor %}
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in agg.distribution.rows %}
+                <tr>{% for r in row %}<td>{{ r }}</td>{% endfor %}</tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+        <div class="col-md-6">
+          <h6 style="font-size:.9rem; color:var(--text-main);"><i class="bi bi-calculator"></i> Average Timing</h6>
+          <div class="code-block" style="font-size:.75rem; margin-bottom:1rem;">{{ agg.averages.sql }}</div>
+          <span class="badge mb-2" style="background:rgba(108,99,255,.2); color:var(--accent);">Execution Time: {{ agg.averages.time_ms }} ms</span>
+          <table class="har-table">
+            <thead>
+              <tr>
+                {% for c in agg.averages.cols %}<th>{{ c }}</th>{% endfor %}
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in agg.averages.rows %}
+                <tr>{% for r in row %}<td>{{ r }}</td>{% endfor %}</tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 4. DB Statistics ===== -->
+  <div class="tab-pane fade" id="stats" role="tabpanel">
+    <div class="row g-4">
+      <div class="col-md-4">
+        <div class="har-card h-100">
+          <div class="har-card-title"><i class="bi bi-table"></i> Table Rows</div>
+          <table class="har-table">
+            <thead><tr><th>Table</th><th>Rows</th></tr></thead>
+            <tbody>
+              {% for t in table_stats %}
+                <tr><td>{{ t.table }}</td><td><span class="badge" style="background:rgba(0,207,207,.15); color:var(--accent2);">{{ t.rows }}</span></td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="col-md-8">
+        <div class="har-card h-100">
+          <div class="har-card-title"><i class="bi bi-key"></i> Defined Indexes (sqlite_master)</div>
+          <div style="overflow-x:auto;">
+            <table class="har-table">
+              <thead><tr><th>Index Name</th><th>Table</th><th>SQL Definition</th></tr></thead>
+              <tbody>
+                {% for i in index_info %}
+                  <tr>
+                    <td>{{ i.name }}</td>
+                    <td>{{ i.table }}</td>
+                    <td style="font-family:monospace; font-size:.75rem; color:var(--text-muted);">{{ i.sql }}</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 5. ORM Timing ===== -->
+  <div class="tab-pane fade" id="timing" role="tabpanel">
+    <div class="har-card">
+      <div class="har-card-title"><i class="bi bi-clock-history"></i> Django ORM Query Execution</div>
+      <p style="color:var(--text-muted); font-size:.9rem;">
+        Using Python's <code>time.perf_counter()</code> to measure how long actual ORM queries take right now.
+      </p>
+
+      <div class="row g-4 mt-2">
+        <div class="col-md-6">
+          <div class="p-3 rounded" style="background:rgba(255,255,255,.02); border:1px solid rgba(255,255,255,.1);">
+            <h6>Recent Activity Logs Query</h6>
+            <div class="code-block mb-2" style="font-size:.7rem;">ActivityLog.objects.select_related('user').order_by('-timestamp')[:20]</div>
+            <div class="stat-number" style="font-size:1.5rem;">{{ recent_time_ms }} ms</div>
+            <small class="text-muted">Fetched {{ recent_logs|length }} rows</small>
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="p-3 rounded" style="background:rgba(255,255,255,.02); border:1px solid rgba(255,255,255,.1);">
+            <h6>Model Performance Query</h6>
+            <div class="code-block mb-2" style="font-size:.7rem;">ModelPerformance.objects.select_related('experiment').order_by('-created_at')[:20]</div>
+            <div class="stat-number" style="font-size:1.5rem;">{{ perf_time_ms }} ms</div>
+            <small class="text-muted">Fetched {{ perf_rows|length }} rows</small>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 6. Model Analysis & Limitations ===== -->
+  <div class="tab-pane fade" id="model-analysis" role="tabpanel">
+    <div class="har-card">
+      <div class="har-card-title"><i class="bi bi-shield-check"></i> Model Reliability & Limitations</div>
+      <p style="color:var(--text-muted); font-size:.9rem;">
+        Analyzing the inherent limitations of standard ML models and the advanced system techniques used to mitigate them.
+      </p>
+
+      <!-- 1. Accuracy vs. Complexity Matrix -->
+      <div class="mt-4">
+        <h6 style="color:var(--accent2); font-weight:700; font-size:.9rem;"><i class="bi bi-grid-3x3"></i> Model Hierarchy (Benchmark)</h6>
+        <div class="row g-3 mt-1">
+          {% for m_name, stats in model_report.items %}
+            <div class="col-md-3">
+              <div class="p-2 rounded border" style="background:rgba(255,255,255,0.03); border-color:rgba(255,255,255,0.1) !important;">
+                <div style="font-size:.75rem; font-weight:700; color:#fff;">{{ m_name }}</div>
+                <div class="d-flex gap-2 mt-1">
+                  <span style="font-size:.65rem; color:var(--accent);">Acc: {{ stats.accuracy|floatformat:3 }}</span>
+                  <span style="font-size:.65rem; color:var(--text-muted);">Rec: {{ stats.recall|floatformat:3 }}</span>
+                </div>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- 2. The 15 Requirements Explained -->
+      <div class="mt-5">
+        <h6 style="color:var(--accent); font-weight:700; font-size:.9rem;"><i class="bi bi-list-check"></i> Intelligent System Advancements</h6>
+        <div class="table-responsive mt-2">
+          <table class="har-table" style="font-size:.8rem;">
+            <thead style="background:rgba(0,242,255,0.05);">
+              <tr>
+                <th style="width:25%;">Advancement</th>
+                <th style="width:60%;">Model Limitation Mitigated</th>
+                <th style="width:15%;">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for req in intel_features %}
+                <tr>
+                  <td style="font-weight:700; color:var(--accent);">{{ req.name }}</td>
+                  <td style="color:var(--text-muted);">{{ req.limit }}</td>
+                  <td>
+                    <span class="badge {% if req.status == 'Active' %}bg-success{% elif req.status == 'Pending' %}bg-warning text-dark{% else %}bg-info text-dark{% endif %}" style="font-size:.65rem;">
+                      {{ req.status }}
+                    </span>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 3. Cascaded Pipeline Logic -->
+      <div class="mt-4 p-3 rounded" style="background:linear-gradient(135deg, rgba(0,242,255,0.05) 0%, rgba(108,99,255,0.05) 100%); border: 1px solid rgba(0,242,255,0.1);">
+         <div style="font-weight:700; font-size:.85rem; color:var(--accent); margin-bottom:.5rem;">
+           <i class="bi bi-diagram-2"></i> Cascaded Model Logic (Requirement #7)
+         </div>
+         <div style="font-size:.8rem; color:var(--text-muted); line-height:1.5;">
+            The HAR system employs a <strong>Cascaded Inference Pipeline</strong>. A high-speed <strong>Random Forest</strong> model performs the initial pass. If confidence is below <strong>0.65</strong>, the system dynamically routes the window to a heavy <strong>SVM</strong> processing node for secondary validation. This balances battery life (Requirement #12) with high-state reliability.
+         </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ===== 7. Model-Dataset Mapping ===== -->
+  <div class="tab-pane fade" id="model-mapping" role="tabpanel">
+    <div class="har-card">
+      <div class="har-card-title"><i class="bi bi-map-fill"></i> Model Vulnerability Mapping</div>
+      <p style="color:var(--text-muted); font-size:.9rem;">
+        Mapping standard ML classifiers to their operational boundaries, known vulnerabilities, and optimal use cases within the Human Activity Recognition domain.
+      </p>
+
+      <div class="table-responsive mt-3">
+        <table class="har-table" style="font-size: 0.85rem;">
+          <thead>
+            <tr>
+              <th style="width: 15%;">Model Core</th>
+              <th style="width: 35%;">Known Strength</th>
+              <th style="width: 35%;">Vulnerability (Failure Region)</th>
+              <th style="width: 15%;">Architecture Role</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for name, details in vuln_map.items %}
+            <tr>
+              <td style="font-weight: 700; color: var(--accent);">{{ name }}</td>
+              <td style="color: #28a745;">{{ details.strength }}</td>
+              <td style="color: #ff7070;">{{ details.vulnerability }}</td>
+              <td style="color: var(--text-muted); font-size: 0.75rem;">{{ details.mitigation }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_head %}
+<style>
+  .nav-pills .nav-link {
+    color: #D0D0E0;
+    border-radius: 8px;
+    padding: .65rem 1.1rem;
+    margin-right: .6rem;
+    font-size: .92rem;
+    font-weight: 600;
+    border: 1px solid rgba(255,255,255,0.08);
+    transition: all 0.25s ease;
+  }
+  .nav-pills .nav-link:hover {
+    color: var(--accent);
+    background: rgba(0,242,255,.08);
+    border-color: rgba(0,242,255,0.3);
+  }
+  .nav-pills .nav-link.active {
+    background: #121225 !important;
+    color: var(--accent) !important;
+    border: 1px solid var(--accent) !important;
+    box-shadow: 0 0 15px rgba(0,242,255,0.25);
+    font-weight: 700;
+  }
+  /* Vertical Plan Flow */
+  .plan-vertical-flow {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 0.5rem 0;
+  }
+  .plan-node-box, .plan-node-box-slow {
+    background: rgba(0,0,0,0.25);
+    border: 1px solid rgba(0,242,255,0.3);
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 0.78rem;
+    color: var(--text-main);
+    font-family: monospace;
+    position: relative;
+    padding-left: 32px;
+  }
+  .plan-node-box-slow { border-color: rgba(255,112,112,0.3); }
+
+  .node-num, .node-num-slow {
+    position: absolute;
+    left: 8px; top: 6px;
+    background: var(--accent);
+    color: #000;
+    font-weight: 800;
+    font-size: 0.65rem;
+    width: 16px; height: 16px;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 4px;
+  }
+  .node-num-slow { background: #ff7070; }
+
+  .plan-warning {
+    color: #ff7070;
+    font-weight: 800;
+    text-decoration: underline;
+  }
+  .plan-info {
+    color: var(--accent2);
+    font-weight: 800;
+  }
+
+  .plan-arrow, .plan-arrow-slow {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 100%;
+    font-size: 1rem;
+    color: var(--accent);
+    opacity: 0.7;
+    margin: 2px 0;
+  }
+  .plan-arrow-slow {
+    color: #ff7070;
+  }
+  .plan-sub-detail {
+    font-size: 0.68rem;
+    color: var(--text-muted);
+    margin-top: 4px;
+    padding-top: 4px;
+    border-top: 1px solid rgba(255,255,255,0.05);
+    line-height:1.2;
+  }
+</style>
+
+<script>
+  // Simple script to highlight database keywords in the plans
+  document.addEventListener("DOMContentLoaded", function() {
+    const nodes = document.querySelectorAll('.plan-node-box span, .plan-node-box div');
+    nodes.forEach(node => {
+      let html = node.innerHTML;
+      html = html.replace(/(Seq Scan)/g, '<span class="plan-warning">$1</span>');
+      html = html.replace(/(Index Scan|Index Only Scan|Bitmap Heap Scan)/g, '<span class="plan-info">$1</span>');
+      node.innerHTML = html;
+    });
+  });
+</script>
+{% endblock %}

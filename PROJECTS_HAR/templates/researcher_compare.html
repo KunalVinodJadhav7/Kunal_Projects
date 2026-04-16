@@ -1,0 +1,229 @@
+{% extends 'base.html' %}
+{% block title %}Feature Comparison — HAR System{% endblock %}
+
+{% block page_title %}Feature Comparison{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="har-card" style="border-left: 5px solid var(--accent);">
+            <h4 style="color:var(--accent);">Window #{{ window.window_index }} Comparison</h4>
+            <p class="mb-1 text-muted"><strong>Parent Upload:</strong> {{ window.activity_log.upload_file_name }}</p>
+            <p class="mb-0 text-muted"><strong>Predicted Activity:</strong> <span class="badge bg-primary">{{ activity }}</span></p>
+            
+            {% if window.is_correct is not None %}
+                <p class="mt-2 mb-0">
+                    <strong>Feedback Status:</strong>
+                    {% if window.is_correct %}
+                        <span class="text-success"><i class="bi bi-check-circle"></i> Verified Correct</span>
+                    {% else %}
+                        <span class="text-danger"><i class="bi bi-x-circle"></i> Corrected to: {{ window.corrected_activity }}</span>
+                    {% endif %}
+                </p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Model Reliability Card -->
+<div class="har-card mt-3" style="border-left: 5px solid {% if insight.level == 'success' %}#28a745{% elif insight.level == 'warning' %}#ffc107{% else %}#dc3545{% endif %};">
+    <div class="d-flex justify-content-between">
+        <h5 style="color:var(--text-muted);"><i class="bi bi-robot"></i> Expert System Model Diagnostic: {{ model_name }}</h5>
+        <span class="badge bg-{{ insight.level }}">{{ insight.level|title }}</span>
+    </div>
+    <p class="mb-1 mt-2 text-white"><strong>Known Vulnerability:</strong> {{ insight.model_vuln }}</p>
+    <p class="mb-0 text-white"><strong>Diagnostic Inference:</strong> {{ insight.diagnostic }}</p>
+</div>
+
+<div class="har-card">
+    <div class="har-card-title d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-bar-chart-fill"></i> Research-Grade Range Analysis</span>
+        <span class="badge bg-secondary" style="font-size: 0.8rem; font-weight: normal;">Z-Score & Distribution</span>
+    </div>
+
+    <div class="alert alert-info" style="font-size: 0.85rem; background: rgba(0,242,255,0.05); border-color: rgba(0,242,255,0.1); color: var(--text-muted);">
+        <i class="bi bi-info-circle-fill" style="color: var(--accent);"></i>
+        Comparing current sensor window against the <strong>{{ activity }}</strong> baseline. 
+        <span class="text-white">Z-score</span> measures standard deviations from the mean. 
+        <span class="text-white">Range Bar</span> shows window position within the dataset's Min-Max envelope.
+    </div>
+
+    <div class="table-responsive">
+        <table class="har-table" style="font-size: 0.8rem;">
+            <thead>
+                <tr>
+                    <th style="width: 25%;">Feature Column</th>
+                    <th style="width: 15%;">Window Value</th>
+                    <th style="width: 35%;">Range Distribution (UCI HAR Baseline)</th>
+                    <th style="width: 10%;">Z-Score</th>
+                    <th style="width: 15%;">Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for m in metrics %}
+                <tr class="{% if m.is_outlier %}row-outlier{% endif %}">
+                    <td style="font-family: monospace; color: var(--text-muted);">{{ m.feature }}</td>
+                    
+                    <td style="font-weight: 700; color: var(--accent);">{{ m.window_val }}</td>
+                    
+                    <td>
+                        <div class="range-container">
+                            <div class="range-labels">
+                                <span>{{ m.ds_min }}</span>
+                                <span style="position: absolute; left: 50%; transform: translateX(-50%); opacity: 0.5;">avg: {{ m.ds_mean }}</span>
+                                <span>{{ m.ds_max }}</span>
+                            </div>
+                            <div class="range-track">
+                                <!-- Dataset Mean Indicator -->
+                                <div class="mean-marker" style="left: 50%;"></div>
+                                <!-- Window Value Dot -->
+                                <div class="window-dot {% if m.is_outlier %}dot-outlier{% endif %}" 
+                                     style="--pos:{{ m.percentile_pos }}%;" 
+                                     title="Window Value: {{ m.window_val }} ({{ m.percentile_pos }}% of range)">
+                                </div>
+                            </div>
+                        </div>
+                    </td>
+                    
+                    <td class="{% if m.is_extreme %}text-danger fw-bold{% elif m.is_outlier %}text-warning{% else %}text-success{% endif %}">
+                        {{ m.z_score }}
+                    </td>
+                    
+                    <td>
+                        {% if m.is_extreme %}
+                            <span class="badge bg-danger">Extreme Outlier</span>
+                        {% elif m.is_outlier %}
+                            <span class="badge bg-warning text-dark">Outlier (2σ)</span>
+                        {% else %}
+                            <span class="badge bg-success opacity-75">Statistically Typical</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- FULL-SPECTRUM MATRRIX -->
+<div class="har-card mt-4">
+    <div class="har-card-title d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-grid-3x3-gap-fill"></i> Full-Spectrum Evidence Matrix</span>
+        <span>Best Statistical Fit: <span class="badge bg-primary">{{ consensus.best_fit }}</span></span>
+    </div>
+    <p class="text-muted" style="font-size: 0.85rem;">Aggregate Z-Score distance across all activities. Lower is better.</p>
+    
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        {% for act, score in consensus.all_scores %}
+        <div class="border rounded p-2 text-center" style="background: rgba(255,255,255,0.02); min-width: 120px; border-color: {% if act == consensus.best_fit %}var(--accent){% else %}rgba(255,255,255,0.1){% endif %} !important;">
+            <div style="font-size: 0.75rem; color: var(--text-muted);">{{ act }}</div>
+            <div style="font-weight: bold; color: {% if act == consensus.best_fit %}var(--accent){% else %}white{% endif %};">{{ score|floatformat:2 }} Z</div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <div class="table-responsive">
+        <table class="har-table" style="font-size: 0.75rem;">
+            <thead>
+                <tr>
+                    <th style="width: 20%;">Feature Column</th>
+                    <th style="width: 10%;">Win Val</th>
+                    {% for act in ordered_activities %}
+                    <th class="text-center">{{ act }}</th>
+                    {% endfor %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in matrix_rows %}
+                <tr>
+                    <td style="font-family: monospace; color: var(--text-muted);">{{ row.feature }}</td>
+                    <td style="font-weight: bold; color: var(--accent);">{{ row.window_val }}</td>
+                    
+                    {% for am in row.activities %}
+                    <td class="text-center align-middle">
+                        {% if am %}
+                            <div class="range-container mx-auto" style="min-width: 60px; padding: 2px 0;">
+                                <div class="range-track" style="height: 4px; border: none; background: rgba(255,255,255,0.1);">
+                                    <div class="mean-marker" style="left: 50%; height: 8px; top:-2px;"></div>
+                                    <div class="window-dot {% if am.is_outlier %}dot-outlier{% endif %}" 
+                                         style="--pos:{{ am.percentile_pos }}%; width: 6px; height: 6px; top: -1px; border-width: 1px;" 
+                                         title="Z: {{ am.z_score }}"></div>
+                                </div>
+                            </div>
+                        {% else %}
+                            <span class="text-muted">-</span>
+                        {% endif %}
+                    </td>
+                    {% endfor %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Extra Head Styles for Range Bar -->
+<style>
+    .range-container {
+        padding: 4px 0;
+        min-width: 200px;
+    }
+    .range-labels {
+        display: flex;
+        justify-content: space-between;
+        font-size: 0.65rem;
+        color: var(--text-muted);
+        margin-bottom: 2px;
+        position: relative;
+    }
+    .range-track {
+        height: 6px;
+        background: rgba(255,255,255,0.08);
+        border-radius: 3px;
+        position: relative;
+        margin-top: 4px;
+        border: 1px solid rgba(255,255,255,0.05);
+    }
+    .mean-marker {
+        position: absolute;
+        width: 2px;
+        height: 12px;
+        background: rgba(255,255,255,0.3);
+        top: -3px;
+        z-index: 1;
+    }
+    .window-dot {
+        position: absolute;
+        width: 10px;
+        height: 10px;
+        background: var(--accent);
+        border: 2px solid var(--bg-card);
+        border-radius: 50%;
+        top: -3px;
+        left: var(--pos, 0%);
+        transform: translateX(-50%);
+        z-index: 2;
+        box-shadow: 0 0 8px var(--accent);
+        transition: left 0.3s ease;
+    }
+    .dot-outlier {
+        background: #ff7070;
+        box-shadow: 0 0 10px #ff7070;
+    }
+    .row-outlier {
+        background: rgba(255,112,112,0.03);
+    }
+    .har-table tr {
+        transition: background 0.2s;
+    }
+    .har-table tr:hover {
+        background: rgba(0,242,255,0.04) !important;
+    }
+</style>
+
+<div class="mt-4">
+    <button onclick="window.close()" class="btn btn-outline-accent">
+        <i class="bi bi-x-lg"></i> Close Tab
+    </button>
+</div>
+{% endblock %}

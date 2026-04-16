@@ -1,0 +1,74 @@
+{% extends 'base.html' %}
+{% block title %}Processing Data — HAR System{% endblock %}
+
+{% block content %}
+<div class="har-card text-center py-5" style="border: 1px solid rgba(0,207,207,0.3); background: rgba(0,207,207,0.05);">
+    <div class="mb-4">
+        <div class="spinner-border text-info" role="status" style="width: 4rem; height: 4rem; border-width: 0.3em;">
+            <span class="visually-hidden">Loading...</span>
+        </div>
+    </div>
+    <h2 id="status-text" style="font-weight: 900; color: var(--accent2); text-shadow: 0 0 15px rgba(57,255,20,0.3);">Processing Sensor Data...</h2>
+    <p id="sub-text" style="color: #ffffff; font-weight:500;">Calculating advanced features and running ensemble models.</p>
+    
+    <div class="progress mt-4 mb-3" style="height: 12px; background: rgba(255,255,255,0.08); border-radius: 10px; max-width: 400px; margin: 0 auto; border: 1px solid rgba(255,255,255,0.1);">
+        <div id="progress-bar" class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" style="width: 10%; background: linear-gradient(90deg, var(--accent), var(--accent2));"></div>
+    </div>
+
+    <p style="font-size: 0.88rem; color: var(--text-muted); font-weight:500;">
+        <i class="bi bi-cpu"></i> Signal Resampling & Gravity Rotation in progress
+    </p>
+
+    <div id="error-container" class="mt-4 d-none">
+        <div class="alert alert-danger" id="error-msg" style="background:rgba(255,49,49,0.2); border:1px solid #FF3131; color:#ffffff; font-weight:600;"></div>
+        <a href="{% url 'upload' %}" class="btn btn-outline-accent mt-2">Try Again</a>
+    </div>
+</div>
+
+<script>
+const logId = "{{ log_id }}";
+const statusUrl = "{% url 'check_status' log_id=0 %}".replace('0', logId);
+const progressBar = document.getElementById('progress-bar');
+const statusText = document.getElementById('status-text');
+
+let progress = 10;
+const interval = setInterval(() => {
+    if (progress < 90) {
+        progress += 5;
+        progressBar.style.width = progress + '%';
+    }
+}, 800);
+
+function checkStatus() {
+    fetch(statusUrl)
+        .then(response => response.json())
+        .then(data => {
+            if (data.status === 'COMPLETED') {
+                clearInterval(interval);
+                progressBar.style.width = '100%';
+                statusText.innerText = 'Analysis Complete!';
+                statusText.style.color = 'var(--accent)';
+                setTimeout(() => {
+                    window.location.href = data.redirect_url;
+                }, 500);
+            } else if (data.status === 'ERROR') {
+                clearInterval(interval);
+                document.getElementById('error-container').classList.remove('d-none');
+                document.getElementById('error-msg').innerText = data.error_message || "An unexpected error occurred.";
+                statusText.innerText = 'Processing Failed';
+                statusText.style.color = '#FF3131';
+            } else {
+                // Still processing, check again in 2 seconds
+                setTimeout(checkStatus, 2000);
+            }
+        })
+        .catch(err => {
+            console.error("Status check failed:", err);
+            setTimeout(checkStatus, 3000); // Retry soon
+        });
+}
+
+// Initial call
+setTimeout(checkStatus, 1500);
+</script>
+{% endblock %}

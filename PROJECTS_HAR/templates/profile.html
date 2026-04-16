@@ -1,0 +1,85 @@
+{% extends 'base.html' %}
+{% block title %}Profile — HAR System{% endblock %}
+{% block page_title %}User Profile{% endblock %}
+
+{% block content %}
+
+<div class="row g-4">
+  <div class="col-md-4">
+    <div class="har-card text-center py-4">
+      <div style="width:100px; height:100px; border-radius:50%; background:linear-gradient(135deg,var(--accent),var(--accent2)); margin:0 auto 1.5rem; display:flex; align-items:center; justify-content:center; color:#fff; font-size:3rem; font-weight:700;">
+        {{ request.user.username|make_list|first|upper }}
+      </div>
+      <h4 style="font-weight:700;">{{ request.user.username }}</h4>
+      <p style="color:var(--text-muted); margin-bottom:.5rem;">{{ request.user.email|default:"No email provided" }}</p>
+
+      {% with role=request.user.profile.role %}
+        <span class="role-badge role-{{ role }}" style="font-size:.75rem; padding:4px 12px;">{{ role|default:"User"|title }}</span>
+      {% endwith %}
+    </div>
+  </div>
+
+  <div class="col-md-8">
+    <div class="har-card">
+      <div class="har-card-title"><i class="bi bi-clock-history"></i> My Recent Activity Logs</div>
+
+      {% if logs %}
+        <div style="overflow-x:auto;">
+          <table class="har-table">
+            <thead>
+              <tr>
+                <th>Activity</th>
+                <th>Feedback</th>
+                <th>Inference Time</th>
+                <th>Timestamp</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for log in logs %}
+              <tr {% if log.is_correct == False %}style="background:rgba(255, 99, 132, 0.08);"{% endif %}>
+                <td>
+                  {% if log.activity_segments and log.activity_segments|length > 1 %}
+                    <div style="display:flex; flex-wrap:wrap; align-items:center; gap:3px;">
+                      {% for seg in log.activity_segments %}
+                        <span style="background:rgba(0,242,255,.2); color:var(--accent); border:1px solid var(--accent); border-radius:6px; padding:1px 7px; font-size:.75rem; font-weight:700;">{{ seg.activity }}</span>
+                        {% if not forloop.last %}<span style="color:var(--accent2); font-size:0.8rem;">→</span>{% endif %}
+                      {% endfor %}
+                    </div>
+                  {% else %}
+                    <span style="background:rgba(0,242,255,.2); color:var(--accent); border:1px solid var(--accent); border-radius:6px; padding:2px 10px; font-size:.8rem; font-weight:700;">{{ log.activity }}</span>
+                  {% endif %}
+                </td>
+                <td>
+                  {% if log.is_correct == True %}
+                    <span class="text-success" style="font-size:0.85rem;"><i class="bi bi-check-circle-fill"></i> Correct</span>
+                  {% elif log.is_correct == False %}
+                    <span class="text-danger" style="font-size:0.85rem; font-weight:bold;"><i class="bi bi-x-circle-fill"></i> Miss (was {{ log.corrected_activity }})</span>
+                    {% if log.ensemble_predictions %}
+                      {% for m_name, m_data in log.ensemble_predictions.items %}
+                        {% if m_data.prediction == log.corrected_activity %}
+                          <div class="text-info" style="font-size:0.75rem; margin-top:2px;">
+                            <i class="bi bi-robot"></i> {{ m_name }} guessed right!
+                          </div>
+                        {% endif %}
+                      {% endfor %}
+                    {% endif %}
+                  {% else %}
+                    <span class="text-muted" style="font-size:0.85rem;">—</span>
+                  {% endif %}
+                </td>
+                <td>{{ log.inference_time|floatformat:4 }}s</td>
+                <td style="color:var(--text-muted);">{{ log.timestamp|date:"Y-m-d H:i" }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p style="color:var(--text-muted);">No activity logs found for this account.</p>
+        <a href="{% url 'upload' %}" class="btn-accent btn btn-sm">Upload CSVs</a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{% endblock %}
